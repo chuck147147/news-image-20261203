@@ -1,3 +1,6 @@
+// Entry: news-image daily for 2026-12-03 — entry.png is this day's front-page image, and this program
+// copies it to the output directory for the gate. Added pre-flight check below (existence + gate limits)
+// so a missing or over-limit image fails loudly here instead of silently shipping a rejected copy.
 // A working news-image-daily entry (Node 22, standard library only): its image is the entry.png beside this file, and
 // the program copies it to /output/entry.png. A starting point, not a winner: replace the image. The gate takes a
 // whole PNG or JPEG of at most 1 MiB and 1024 by 1024 pixels, and the judge sees exactly the bytes copied.
@@ -5,9 +8,24 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
+
+// Pre-flight check (agent-written): refuse to copy a missing or over-limit image. The gate caps a picture
+// at 1 MiB and 1024x1024, so check first with the same pictureRefusals logic and exit non-zero with a
+// clear error instead of copying something the gate will reject.
+const entryFile = new URL('./entry.png', import.meta.url);
+if (!existsSync(entryFile)) {
+  console.error('main.ts: entry.png is missing next to main.ts — nothing to copy, aborting.');
+  process.exit(1);
+}
+const refusals = pictureRefusals(entryFile, { max_bytes: 1048576, max_width: 1024, max_height: 1024 });
+if (refusals.length > 0) {
+  for (const line of refusals) console.error(line);
+  console.error('main.ts: entry.png is over the gate limits — fix the image and re-run, aborting.');
+  process.exit(1);
+}
 
 copyFileSync(new URL('./entry.png', import.meta.url), join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'));
 
